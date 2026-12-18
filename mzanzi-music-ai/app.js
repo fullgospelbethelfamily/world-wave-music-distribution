@@ -140,11 +140,14 @@
    tempo:$("beatTempo").value,
    vocal_language:$("beatLanguage").value,
    instruments:$("beatInstruments").value.trim(),
+   overall_production_instructions:$("beatInstructions").value.trim(),
+   song_structure:{intro:$("sectionIntro").value.trim(),verse_1:$("sectionVerse1").value.trim(),pre_chorus:$("sectionPre").value.trim(),chorus:$("sectionChorus").value.trim(),verse_2:$("sectionVerse2").value.trim(),bridge:$("sectionBridge").value.trim(),final_chorus:$("sectionFinalChorus").value.trim(),outro:$("sectionOutro").value.trim()},
+   transitions:{verse_to_pre_chorus:$("transitionVersePre").value.trim(),pre_chorus_to_chorus:$("transitionPreChorus").value.trim(),chorus_to_verse_2:$("transitionChorusVerse").value.trim(),bridge_to_final_chorus:$("transitionBridgeFinal").value.trim()},
    preserve_original_vocal:$("preserveVocal").checked,
    output:"instrumental only; retain the uploaded lead vocal as a separate track"
   };
-  voiceStatus.textContent="Your voice-first production brief is ready: "+brief.genre+", "+brief.mood+", "+brief.tempo+". The audio-conditioned AI provider is not connected yet, so the vocal has not been uploaded and no generation has started.";
-  say("Your voice-first beat brief is prepared. No credits used; AI engine connection is still required.");
+  voiceStatus.textContent="Your voice-first song plan is ready, including section lyrics, production instructions and transitions. The AI provider is not connected yet, so no audio has been uploaded and no generation has started.";
+  say("Your complete song arrangement is prepared. No credits used; AI engine connection is still required.");
   console.info("Mzanzi voice-first production brief",brief);
  });
 
