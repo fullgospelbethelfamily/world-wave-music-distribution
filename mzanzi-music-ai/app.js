@@ -131,14 +131,14 @@
  $("generateVoiceBeat").addEventListener("click",async()=>{
   if(!leadVocalBlob){voiceStatus.textContent="Record or upload your lead vocal first.";return;}
   const fileName=$("voiceFileName").textContent.split(" · ")[0]||"lead-vocal";
-  const supported=/\.(mp3|m4a)$/i.test(fileName);
+  const supported=/audio\/(mpeg|mp3|mp4|x-m4a|m4a)/i.test(leadVocalBlob.type||"");
   if(!supported){voiceStatus.textContent="Mureka currently accepts MP3 or M4A. Your browser recording is WebM; convert it to MP3/M4A and upload that file to generate a beat.";return;}
   if(leadVocalBlob.size>10*1024*1024){voiceStatus.textContent="Your vocal is larger than Mureka's 10 MB upload limit. Please use a smaller MP3 or M4A file.";return;}
   if(!supabase||!user){openAuth("login");return say("Log in before generating a beat.");}
   const sections=[["Intro",$("sectionIntro").value],["Verse 1",$("sectionVerse1").value],["Pre-chorus",$("sectionPre").value],["Chorus",$("sectionChorus").value],["Verse 2",$("sectionVerse2").value],["Bridge",$("sectionBridge").value],["Final chorus",$("sectionFinalChorus").value],["Outro",$("sectionOutro").value]].filter(x=>x[1].trim()).map(x=>x[0]+": "+x[1].trim().slice(0,150));
   const transitions=[["Verse to pre-chorus",$("transitionVersePre").value],["Pre-chorus to chorus",$("transitionPreChorus").value],["Chorus to verse 2",$("transitionChorusVerse").value],["Bridge to final chorus",$("transitionBridgeFinal").value]].filter(x=>x[1].trim()).map(x=>x[0]+": "+x[1].trim());
   const promptText=[$("beatGenre").value,$("beatMood").value,$("beatTempo").value,$("beatLanguage").value,$("beatInstruments").value,$("beatInstructions").value,...sections,...transitions,"Generate instrumental accompaniment only. Keep the artist's uploaded lead vocal separate and unchanged."].filter(Boolean).join(". ").slice(0,1024);
-  const form=new FormData();form.append("action","generate");form.append("file",leadVocalBlob,fileName);form.append("prompt",promptText);
+  const form=new FormData();form.append("action","generate");form.append("file",leadVocalBlob,fileName+( /audio\/(mp4|x-m4a|m4a)/i.test(leadVocalBlob.type||"")?".m4a":".mp3"));form.append("prompt",promptText);
   const btn=$("generateVoiceBeat"),results=$("murekaResults");btn.disabled=true;btn.textContent="Generating instrumental…";results.classList.remove("hidden");results.textContent="Uploading your vocal securely and submitting the accompaniment request…";
   try{
    const {data,error}=await supabase.functions.invoke("mureka-voice-beat",{body:form});if(error)throw error;if(data?.error)throw new Error(data.error);
