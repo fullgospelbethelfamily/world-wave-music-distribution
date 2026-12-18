@@ -58,3 +58,15 @@
 @media(max-width:650px){.production-tools{padding:17px}.production-heading{flex-direction:column}.master-grid,.project-fields{grid-template-columns:1fr}.master-actions,.project-actions{flex-direction:column;align-items:stretch}.master-actions button,.project-actions button,.project-actions .upload-audio{width:100%;min-height:40px}.beat-version{align-items:flex-start;flex-direction:column}.beat-version>div{width:100%}}
 
 .beat-version-actions{display:flex;gap:8px;flex-wrap:wrap}.beat-version-actions button:first-child{border-color:#806331;color:var(--gold)}
+
+/* Songwriting map and section-to-section arrangement directions */
+.song-map-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:22px 0 12px;padding-top:17px;border-top:1px solid #343644}
+.song-map-head b{font:700 14px 'Space Grotesk';color:#f2d18a}
+.song-map-head p{font-size:11px;color:var(--muted);margin:6px 0 0;line-height:1.5}
+.song-section-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.song-section{background:#171a25;border:1px solid #343747;border-radius:9px;padding:11px}
+.song-section label,.song-transition-grid label{display:block;font-size:11px;font-weight:700;color:#e5d7b9;margin:0 0 7px}
+.song-section textarea,.song-transition-grid textarea{width:100%;background:#10121b;color:white;border:1px solid #393b4a;border-radius:7px;padding:10px;font:12px/1.5 'DM Sans';resize:vertical}
+.song-transition-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}
+.song-transition-grid>div{background:#211e1a;border:1px solid #51432d;border-radius:9px;padding:11px}
+@media(max-width:600px){.song-section-grid,.song-transition-grid{grid-template-columns:1fr}.song-map-head{flex-direction:column}}
