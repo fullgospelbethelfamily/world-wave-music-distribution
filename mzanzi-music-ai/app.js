@@ -128,28 +128,42 @@
   leadVocalBlob=null;leadVocalUrl=null;voiceAudio.removeAttribute("src");voicePreview.classList.add("hidden");$("generateVoiceBeat").disabled=true;
   voiceStatus.textContent="Lead vocal removed. Record or upload a vocal to continue.";
  });
- $("generateVoiceBeat").addEventListener("click",()=>{
+ $("generateVoiceBeat").addEventListener("click",async()=>{
   if(!leadVocalBlob){voiceStatus.textContent="Record or upload your lead vocal first.";return;}
-  const brief={
-   workflow:"audio-conditioned instrumental generation",
-   vocal_file_name:$("voiceFileName").textContent,
-   vocal_mime_type:leadVocalBlob.type||"audio/unknown",
-   vocal_size_bytes:leadVocalBlob.size,
-   genre:$("beatGenre").value,
-   mood:$("beatMood").value,
-   tempo:$("beatTempo").value,
-   vocal_language:$("beatLanguage").value,
-   instruments:$("beatInstruments").value.trim(),
-   overall_production_instructions:$("beatInstructions").value.trim(),
-   song_structure:{intro:$("sectionIntro").value.trim(),verse_1:$("sectionVerse1").value.trim(),pre_chorus:$("sectionPre").value.trim(),chorus:$("sectionChorus").value.trim(),verse_2:$("sectionVerse2").value.trim(),bridge:$("sectionBridge").value.trim(),final_chorus:$("sectionFinalChorus").value.trim(),outro:$("sectionOutro").value.trim()},
-   transitions:{verse_to_pre_chorus:$("transitionVersePre").value.trim(),pre_chorus_to_chorus:$("transitionPreChorus").value.trim(),chorus_to_verse_2:$("transitionChorusVerse").value.trim(),bridge_to_final_chorus:$("transitionBridgeFinal").value.trim()},
-   preserve_original_vocal:$("preserveVocal").checked,
-   output:"instrumental only; retain the uploaded lead vocal as a separate track"
-  };
-  voiceStatus.textContent="Your voice-first song plan is ready, including section lyrics, production instructions and transitions. The AI provider is not connected yet, so no audio has been uploaded and no generation has started.";
-  say("Your complete song arrangement is prepared. No credits used; AI engine connection is still required.");
-  console.info("Mzanzi voice-first production brief",brief);
- });
+  const fileName=$("voiceFileName").textContent.split(" · ")[0]||"lead-vocal";
+  const supported=/\.(mp3|m4a)$/i.test(fileName);
+  if(!supported){voiceStatus.textContent="Mureka currently accepts MP3 or M4A. Your browser recording is WebM; convert it to MP3/M4A and upload that file to generate a beat.";return;}
+  if(leadVocalBlob.size>10*1024*1024){voiceStatus.textContent="Your vocal is larger than Mureka's 10 MB upload limit. Please use a smaller MP3 or M4A file.";return;}
+  if(!supabase||!user){openAuth("login");return say("Log in before generating a beat.");}
+  const sections=[["Intro",$("sectionIntro").value],["Verse 1",$("sectionVerse1").value],["Pre-chorus",$("sectionPre").value],["Chorus",$("sectionChorus").value],["Verse 2",$("sectionVerse2").value],["Bridge",$("sectionBridge").value],["Final chorus",$("sectionFinalChorus").value],["Outro",$("sectionOutro").value]].filter(x=>x[1].trim()).map(x=>x[0]+": "+x[1].trim().slice(0,150));
+  const transitions=[["Verse to pre-chorus",$("transitionVersePre").value],["Pre-chorus to chorus",$("transitionPreChorus").value],["Chorus to verse 2",$("transitionChorusVerse").value],["Bridge to final chorus",$("transitionBridgeFinal").value]].filter(x=>x[1].trim()).map(x=>x[0]+": "+x[1].trim());
+  const promptText=[$("beatGenre").value,$("beatMood").value,$("beatTempo").value,$("beatLanguage").value,$("beatInstruments").value,$("beatInstructions").value,...sections,...transitions,"Generate instrumental accompaniment only. Keep the artist's uploaded lead vocal separate and unchanged."].filter(Boolean).join(". ").slice(0,1024);
+  const form=new FormData();form.append("action","generate");form.append("file",leadVocalBlob,fileName);form.append("prompt",promptText);
+  const btn=$("generateVoiceBeat"),results=$("murekaResults");btn.disabled=true;btn.textContent="Generating instrumental…";results.classList.remove("hidden");results.textContent="Uploading your vocal securely and submitting the accompaniment request…";
+  try{
+   const {data,error}=await supabase.functions.invoke("mureka-voice-beat",{body:form});if(error)throw error;if(data?.error)throw new Error(data.error);
+   const taskId=data?.id||data?.task_id;if(!taskId)throw new Error("The provider did not return a generation task ID.");
+   results.textContent="Beat generation started. Task: "+taskId+". Checking progress…";
+   let result=null;
+   for(let attempt=0;attempt<90;attempt++){
+    await new Promise(resolve=>setTimeout(resolve,5000));
+    const poll=await supabase.functions.invoke("mureka-voice-beat",{body:{action:"status",task_id:taskId}});
+    if(poll.error)throw poll.error;if(poll.data?.error)throw new Error(poll.data.error);result=poll.data;
+    const state=String(result?.status||"").toLowerCase();results.textContent="Provider status: "+(state||"processing")+" · checking every 5 seconds";
+    if(state==="succeeded")break;
+    if(["failed","timeouted","cancelled"].includes(state))throw new Error(result.failed_reason||"The provider could not generate this instrumental.");
+   }
+   if(String(result?.status||"").toLowerCase()!=="succeeded")throw new Error("Generation is taking longer than expected. Task ID: "+taskId);
+   const choice=Array.isArray(result.choices)?result.choices[0]:result.choices;
+   const audioUrl=choice?.audio_url||choice?.url||choice?.audio?.url||choice?.track_url;
+   if(!audioUrl)throw new Error("The provider completed the task but returned no recognised audio URL. Task ID: "+taskId);
+   results.innerHTML="<p><b>Your instrumental is ready.</b></p><audio controls src=\""+escapeHtml(audioUrl)+"\"></audio><p><a href=\""+escapeHtml(audioUrl)+"\" target=\"_blank\" rel=\"noopener\">Open / download generated instrumental</a></p>";
+   try{const response=await fetch(audioUrl);if(response.ok){const blob=await response.blob();if(blob.size)addAudio("Mureka instrumental — "+$("beatGenre").value,blob);}}catch(_){}
+   voiceStatus.textContent="Mureka generated an instrumental accompaniment. Your original vocal remains a separate track.";
+   say("Your instrumental is ready. Your original vocal has not been replaced.");
+  }catch(err){results.textContent="Generation could not complete: "+(err.message||"Unknown error");voiceStatus.textContent="Check the message below. No Mzanzi platform credit was deducted.";}
+  finally{btn.disabled=false;btn.textContent="Generate instrumental around my voice ✦";}
+ });;
 
 
  // Manual vocal mastering, beat version comparison and project persistence/export.
