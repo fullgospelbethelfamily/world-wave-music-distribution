@@ -89,4 +89,63 @@
  $("playAll").addEventListener("click",()=>{const audios=Array.from(trackList.querySelectorAll("audio"));audios.forEach(a=>{a.currentTime=0;a.play().catch(()=>{});});});
  $("stopAll").addEventListener("click",()=>trackList.querySelectorAll("audio").forEach(a=>{a.pause();a.currentTime=0;}));
  $("aiBeatBtn").addEventListener("click",()=>say("AI beat generation will be enabled after we secure an API agreement that permits a multi-user music studio. No charge or credit has been used."));
-\n})();
+
+
+ // Voice-first beat builder. Original vocal is held separately from instrumental tracks.
+ let leadVocalBlob=null, leadVocalUrl=null, leadVocalRecorder=null, leadVocalStream=null, leadVocalChunks=[];
+ const voiceStatus=$("voiceFirstStatus"), voicePreview=$("voicePreview"), voiceAudio=$("voicePreviewAudio");
+ function setLeadVocal(name,blob){
+  if(leadVocalUrl)URL.revokeObjectURL(leadVocalUrl);
+  leadVocalBlob=blob;leadVocalUrl=URL.createObjectURL(blob);voiceAudio.src=leadVocalUrl;
+  $("voiceFileName").textContent=name+" · "+(blob.type||"audio file");
+  voicePreview.classList.remove("hidden");$("generateVoiceBeat").disabled=false;
+  voiceStatus.textContent="Lead vocal loaded. Listen to it, choose your instrumental style, then prepare your beat request.";
+ }
+ $("uploadLeadVocal").addEventListener("change",e=>{
+  const file=e.target.files?.[0];if(!file)return;
+  if(!file.type.startsWith("audio/")){voiceStatus.textContent="Please choose an audio file.";return;}
+  setLeadVocal(file.name.replace(/\\.[^.]+$/,""),file);e.target.value="";
+ });
+ $("recordLeadVocal").addEventListener("click",async()=>{
+  if(leadVocalRecorder?.state==="recording"){leadVocalRecorder.stop();$("recordLeadVocal").textContent="● Record lead vocal";$("recordLeadVocal").classList.remove("recording");return;}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){voiceStatus.textContent="Microphone recording is not supported in this browser. Please upload a vocal recording instead.";return;}
+  try{
+   leadVocalStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+   leadVocalRecorder=new MediaRecorder(leadVocalStream);leadVocalChunks=[];
+   leadVocalRecorder.ondataavailable=ev=>{if(ev.data.size)leadVocalChunks.push(ev.data);};
+   leadVocalRecorder.onstop=()=>{
+    const blob=new Blob(leadVocalChunks,{type:leadVocalRecorder.mimeType||"audio/webm"});
+    if(blob.size){const name=$("voiceTrackName").value.trim()||"Lead vocal";setLeadVocal(name,blob);addAudio(name,blob);}
+    leadVocalStream?.getTracks().forEach(t=>t.stop());leadVocalStream=null;
+    voiceStatus.textContent="Your lead vocal has been recorded and added to the multitrack session. You can now choose the backing style.";
+   };
+   leadVocalRecorder.start();$("recordLeadVocal").textContent="■ Stop recording";$("recordLeadVocal").classList.add("recording");voiceStatus.textContent="Recording your lead vocal… sing your part, then press Stop recording.";
+  }catch(err){voiceStatus.textContent=err.name==="NotAllowedError"?"Microphone permission was denied. Allow microphone access or upload a vocal file.":"Could not start recording: "+err.message;}
+ });
+ $("removeLeadVocal").addEventListener("click",()=>{
+  if(leadVocalRecorder?.state==="recording")leadVocalRecorder.stop();
+  if(leadVocalUrl)URL.revokeObjectURL(leadVocalUrl);
+  leadVocalBlob=null;leadVocalUrl=null;voiceAudio.removeAttribute("src");voicePreview.classList.add("hidden");$("generateVoiceBeat").disabled=true;
+  voiceStatus.textContent="Lead vocal removed. Record or upload a vocal to continue.";
+ });
+ $("generateVoiceBeat").addEventListener("click",()=>{
+  if(!leadVocalBlob){voiceStatus.textContent="Record or upload your lead vocal first.";return;}
+  const brief={
+   workflow:"audio-conditioned instrumental generation",
+   vocal_file_name:$("voiceFileName").textContent,
+   vocal_mime_type:leadVocalBlob.type||"audio/unknown",
+   vocal_size_bytes:leadVocalBlob.size,
+   genre:$("beatGenre").value,
+   mood:$("beatMood").value,
+   tempo:$("beatTempo").value,
+   vocal_language:$("beatLanguage").value,
+   instruments:$("beatInstruments").value.trim(),
+   preserve_original_vocal:$("preserveVocal").checked,
+   output:"instrumental only; retain the uploaded lead vocal as a separate track"
+  };
+  voiceStatus.textContent="Your voice-first production brief is ready: "+brief.genre+", "+brief.mood+", "+brief.tempo+". The audio-conditioned AI provider is not connected yet, so the vocal has not been uploaded and no generation has started.";
+  say("Your voice-first beat brief is prepared. No credits used; AI engine connection is still required.");
+  console.info("Mzanzi voice-first production brief",brief);
+ });
+
+})();
