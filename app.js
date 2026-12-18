@@ -72,7 +72,7 @@
   async function loadArtist() {
     const {data:profile,error}=await client.from("artist_profiles").select("*").eq("user_id",user.id).maybeSingle(); if(error)return fail(error);
     if(profile){$("stage-name").value=profile.stage_name||"";$("legal-name").value=profile.legal_name||"";$("country").value=profile.country||"South Africa";$("phone").value=profile.phone||"";$("bio").value=profile.bio||"";}
-    await Promise.all([loadSubmissions(),loadRoyalties(),loadPayouts()]);
+    await Promise.all([loadSubmissions(),loadRoyalties(),loadPayouts(),loadTransfers()]);
   }
   $("profile-form").addEventListener("submit",async e=>{
     e.preventDefault(); const row={user_id:user.id,stage_name:$("stage-name").value.trim(),legal_name:$("legal-name").value.trim(),country:$("country").value.trim()||"South Africa",phone:$("phone").value.trim(),bio:$("bio").value.trim(),updated_at:new Date().toISOString()};
@@ -118,6 +118,20 @@
       e.target.reset();$("track-file-list").textContent="Select one track for a single, or multiple tracks for an EP or album. Albums can contain 10+ tracks.";toast(tracks.length+" track(s) submitted for review.");await loadSubmissions();
     }catch(err){fail(err);}finally{btn.disabled=false;btn.textContent="Submit music for review";}
   });
+  async function loadTransfers(){
+    const {data,error}=await client.from("catalogue_transfer_requests").select("id,current_distributor,transfer_scope,artist_name,dsp_profile_urls,release_details,status,admin_notes,submitted_at").eq("artist_id",user.id).order("submitted_at",{ascending:false});
+    if(error)return fail(error);const host=$("transfer-list");
+    if(!data?.length){host.className="empty-state";host.textContent="No catalogue transfer requests yet.";return;}
+    host.className="";host.innerHTML=data.map(t=>`<div class="release-row"><div><strong>${safe(t.artist_name)} · ${safe(t.current_distributor)}</strong><small>${safe(t.transfer_scope.replace("_"," "))} · Submitted ${safe(new Date(t.submitted_at).toLocaleDateString())}</small>${t.admin_notes?`<small>World Wave note: ${safe(t.admin_notes)}</small>`:""}</div><span class="tag">${safe(t.status.replaceAll("_"," "))}</span></div>`).join("");
+  }
+  $("transfer-form").addEventListener("submit",async e=>{
+    e.preventDefault();if(!$("transfer-rights").checked||!$("transfer-active").checked)return toast("Please confirm the rights and keep your existing releases active.");
+    const btn=e.submitter;btn.disabled=true;btn.textContent="Submitting…";
+    try{
+      const {error}=await client.from("catalogue_transfer_requests").insert({artist_id:user.id,current_distributor:$("transfer-distributor").value,transfer_scope:$("transfer-scope").value,artist_name:$("transfer-artist").value.trim(),dsp_profile_urls:$("transfer-profiles").value.trim()||null,release_details:$("transfer-details").value.trim(),rights_confirmed:true,old_distribution_active_confirmed:true});
+      if(error)throw error;e.target.reset();toast("Catalogue transfer request received. Your current releases must remain active.");await loadTransfers();
+    }catch(err){fail(err);}finally{btn.disabled=false;btn.textContent="Submit catalogue transfer request";}
+  });
   async function loadRoyalties(){
     const {data,error}=await client.from("royalty_statements").select("id,period_start,period_end,gross_amount,currency,artist_share,world_wave_share,status").eq("artist_id",user.id).order("period_end",{ascending:false});
     if(error)return fail(error);statements=data||[];const host=$("royalties-list"),select=$("payout-statement");
@@ -139,21 +153,27 @@
   }
 
   async function loadAdmin(){
-    const [artists,submissions,payouts]=await Promise.all([
+    const [artists,submissions,payouts,transfers]=await Promise.all([
       client.from("artist_profiles").select("user_id,stage_name,legal_name,country,phone,created_at").order("created_at",{ascending:false}),
       client.from("music_submissions").select("*").order("submitted_at",{ascending:false}),
-      client.from("artist_payout_requests").select("*").order("requested_at",{ascending:false})
+      client.from("artist_payout_requests").select("*").order("requested_at",{ascending:false}),
+      client.from("catalogue_transfer_requests").select("*").order("submitted_at",{ascending:false})
     ]);
-    if(artists.error)return fail(artists.error);if(submissions.error)return fail(submissions.error);if(payouts.error)return fail(payouts.error);
+    if(artists.error)return fail(artists.error);if(submissions.error)return fail(submissions.error);if(payouts.error)return fail(payouts.error);if(transfers.error)return fail(transfers.error);
     const artistList=artists.data||[], artistMap=Object.fromEntries(artistList.map(a=>[a.user_id,a]));
     $("admin-artists").innerHTML=artistList.length?artistList.map(a=>`<div class="admin-row"><div><strong>${safe(a.stage_name||"Artist profile")}</strong><small>${safe(a.legal_name||"")} · ${safe(a.country||"")}</small><small>${safe(a.phone||"")}</small></div></div>`).join(""):'<div class="empty-state">No artist accounts yet.</div>';
     $("royalty-artist").innerHTML='<option value="">Choose artist</option>'+artistList.map(a=>`<option value="${a.user_id}">${safe(a.stage_name||a.legal_name||a.user_id)}</option>`).join("");
     $("admin-submissions").innerHTML=(submissions.data||[]).length?submissions.data.map(s=>`<div class="admin-row"><div><strong>${safe(s.title)} · ${safe(s.primary_artist_name)}</strong><small>${safe(artistMap[s.artist_id]?.stage_name||s.artist_id)} · ${safe(s.genre||"")}</small><small>Submitted ${safe(new Date(s.submitted_at).toLocaleDateString())}</small>${s.audio_path?`<button class="btn btn-quiet btn-small" data-audio="${safe(s.audio_path)}">Listen / download</button>`:""}</div><div class="admin-actions"><select data-status="${s.id}">${["submitted","in_review","approved","rejected","distributed"].map(st=>`<option value="${st}" ${s.status===st?"selected":""}>${st.replace("_"," ")}</option>`).join("")}</select><input data-note="${s.id}" placeholder="Admin note" value="${safe(s.admin_notes||"")}"><button class="btn btn-primary btn-small" data-save-review="${s.id}">Save</button></div></div>`).join(""):'<div class="empty-state">No music submissions yet.</div>';
+    $("admin-transfers").innerHTML=(transfers.data||[]).length?transfers.data.map(t=>`<div class="admin-row"><div><strong>${safe(t.artist_name)} · ${safe(t.current_distributor)}</strong><small>${safe(artistMap[t.artist_id]?.stage_name||t.artist_id)} · ${safe(t.transfer_scope.replace("_"," "))}</small><small>${safe(t.release_details.slice(0,220))}</small>${t.dsp_profile_urls?`<small>Profiles: ${safe(t.dsp_profile_urls)}</small>`:""}<input data-transfer-note="${t.id}" placeholder="Admin note" value="${safe(t.admin_notes||"")}"></div><div class="admin-actions"><select data-transfer-status="${t.id}">${["awaiting_partner","submitted","verification_needed","approved_for_delivery","delivered_live","old_distribution_takedown_requested","completed","rejected","blocked"].map(st=>`<option value="${st}" ${t.status===st?"selected":""}>${st.replaceAll("_"," ")}</option>`).join("")}</select><button class="btn btn-primary btn-small" data-save-transfer="${t.id}">Save</button></div></div>`).join(""):'<div class="empty-state">No catalogue transfer requests yet.</div>';
     $("admin-payouts").innerHTML=(payouts.data||[]).length?payouts.data.map(p=>`<div class="admin-row"><div><strong>${money(p.amount)} · ${safe(artistMap[p.artist_id]?.stage_name||p.artist_id)}</strong><small>${safe(p.payout_method||"")} · ${safe(p.payout_details||"")}</small></div><div class="admin-actions"><select data-payout="${p.id}">${["requested","processing","paid","rejected"].map(st=>`<option value="${st}" ${p.status===st?"selected":""}>${st}</option>`).join("")}</select><button class="btn btn-primary btn-small" data-save-payout="${p.id}">Update</button></div></div>`).join(""):'<div class="empty-state">No payout requests.</div>';
   }
   $("admin-submissions").addEventListener("click",async e=>{
     const save=e.target.closest("[data-save-review]");if(save){const id=save.dataset.saveReview,status=document.querySelector(`[data-status="${id}"]`).value,note=document.querySelector(`[data-note="${id}"]`).value.trim();const {error}=await client.from("music_submissions").update({status,admin_notes:note,reviewed_at:new Date().toISOString()}).eq("id",id);if(error)return fail(error);toast("Review status updated.");await loadAdmin();return;}
     const audio=e.target.closest("[data-audio]");if(audio){const {data,error}=await client.storage.from(cfg.storageBucket).createSignedUrl(audio.dataset.audio,300);if(error)return fail(error);window.open(data.signedUrl,"_blank","noopener");}
+  });
+  $("admin-transfers").addEventListener("click",async e=>{
+    const b=e.target.closest("[data-save-transfer]");if(!b)return;const id=b.dataset.saveTransfer,status=document.querySelector(`[data-transfer-status="${id}"]`).value,note=document.querySelector(`[data-transfer-note="${id}"]`).value.trim();
+    const {error}=await client.from("catalogue_transfer_requests").update({status,admin_notes:note,updated_at:new Date().toISOString()}).eq("id",id);if(error)return fail(error);toast("Catalogue transfer status updated.");await loadAdmin();
   });
   $("admin-payouts").addEventListener("click",async e=>{const b=e.target.closest("[data-save-payout]");if(!b)return;const id=b.dataset.savePayout,status=document.querySelector(`[data-payout="${id}"]`).value;const {error}=await client.from("artist_payout_requests").update({status}).eq("id",id);if(error)return fail(error);toast("Payout status updated.");await loadAdmin();});
   $("royalty-form").addEventListener("submit",async e=>{
