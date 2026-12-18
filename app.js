@@ -55,7 +55,7 @@
     try {
       if(authMode==="signup") {
         const stage=$("signup-stage").value.trim(), legal=$("signup-name").value.trim();
-        if(!stage || !legal) throw new Error("Please enter your artist name and full name.");
+        if(!stage || !legal) throw new Error("Please enter your artist name and full name.");\n        if(!$("rights-confirm").checked) throw new Error("Please confirm that you have the rights to submit this music and understand the royalty split.");
         const {data,error}=await client.auth.signUp({email,password,options:{data:{stage_name:stage,legal_name:legal}}});
         if(error) throw error;
         if(data.session) { closeAuth(); await setUser(data.user); toast("Welcome to World Wave! Your account is ready."); }
@@ -75,7 +75,7 @@
   }
   $("profile-form").addEventListener("submit",async e=>{
     e.preventDefault(); const row={user_id:user.id,stage_name:$("stage-name").value.trim(),legal_name:$("legal-name").value.trim(),country:$("country").value.trim()||"South Africa",phone:$("phone").value.trim(),bio:$("bio").value.trim(),updated_at:new Date().toISOString()};
-    const {error}=await client.from("artist_profiles").upsert(row,{onConflict:"user_id"}); if(error)return fail(error);toast("Artist profile saved.");
+    const {user_id,...profileFields}=row; const {error}=await client.from("artist_profiles").update(profileFields).eq("user_id",user_id); if(error)return fail(error);toast("Artist profile saved.");
   });
   async function loadSubmissions(){
     const {data,error}=await client.from("music_submissions").select("id,title,primary_artist_name,genre,release_type,release_date,status,admin_notes,submitted_at").eq("artist_id",user.id).order("submitted_at",{ascending:false});
@@ -95,9 +95,9 @@
     try{
       const safeName=f=>f.name.replace(/[^a-zA-Z0-9._-]/g,"_");
       const audioPath=user.id+"/"+Date.now()+"-"+safeName(audio);
-      const up=await client.storage.from(cfg.storageBucket).upload(audioPath,audio,{upsert:false,contentType:audio.type||"application/octet-stream"});if(up.error)throw up.error;
+      const up=await client.storage.from(cfg.storageBucket).upload(audioPath,audio,{upsert:false,contentType:audioMime});if(up.error)throw up.error;
       let artPath=null;
-      if(art){artPath=user.id+"/"+Date.now()+"-cover-"+safeName(art);const img=await client.storage.from(cfg.storageBucket).upload(artPath,art,{upsert:false,contentType:art.type});if(img.error)throw img.error;}
+      if(art){artPath=user.id+"/"+Date.now()+"-cover-"+safeName(art);const img=await client.storage.from(cfg.storageBucket).upload(artPath,art,{upsert:false,contentType:artMime});if(img.error)throw img.error;}
       const {error}=await client.from("music_submissions").insert({artist_id:user.id,title:$("track-title").value.trim(),primary_artist_name:$("track-artist").value.trim(),genre:$("genre").value.trim()||null,release_type:$("release-type").value,release_date:$("release-date").value||null,audio_path:audioPath,artwork_path:artPath});
       if(error)throw error;
       e.target.reset();toast("Your music has been submitted for review.");await loadSubmissions();
