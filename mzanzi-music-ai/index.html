@@ -54,6 +54,31 @@
  <div class="voice-first-footer"><div><b>Original vocal stays yours.</b><p>The intended AI output is an instrumental designed around your vocal timing and phrasing, not a replacement singer.</p></div><button class="generate-btn" id="generateVoiceBeat" type="button" disabled>Generate instrumental around my voice ✦</button></div>
  <p class="fine">Recording and preview work in this browser. AI audio-conditioned generation is not connected yet; the generation button will activate after we secure a provider that accepts uploaded vocals and permits use in a multi-artist platform. No credits are used by this preview.</p>
 </section>
+
+<section class="panel production-tools" id="manualMastering">
+ <div class="production-heading"><div><span class="eyebrow">04 / VOCAL MASTERING</span><h3>Shape your vocal sound</h3><p>Adjust your vocal manually, preview the changes, then export a processed vocal file.</p></div><span class="step">MANUAL MASTERING</span></div>
+ <div class="master-grid">
+  <label>Vocal level <output id="gainValue">0 dB</output><input id="masterGain" type="range" min="-18" max="12" value="0" step="1"></label>
+  <label>Warmth / bass <output id="bassValue">0 dB</output><input id="masterBass" type="range" min="-12" max="12" value="0" step="1"></label>
+  <label>Clarity / treble <output id="trebleValue">0 dB</output><input id="masterTreble" type="range" min="-12" max="12" value="0" step="1"></label>
+  <label>Compression <output id="compValue">25%</output><input id="masterComp" type="range" min="0" max="100" value="25" step="1"></label>
+  <label>Reverb <output id="reverbValue">0%</output><input id="masterReverb" type="range" min="0" max="60" value="0" step="1"></label>
+ </div>
+ <div class="master-actions"><button class="nav-btn" id="resetMaster" type="button">Reset effects</button><button class="primary-btn" id="exportMasteredVocal" type="button">Export mastered vocal</button><button class="nav-btn" id="aiMasterVocal" type="button">AI vocal mastering · Connect engine</button></div>
+ <p class="fine">Manual effects are processed in your browser. AI mastering is not active until an authorised audio service is connected. Mastering settings are saved with your project.</p>
+</section>
+<section class="panel production-tools" id="projectManager">
+ <div class="production-heading"><div><span class="eyebrow">05 / PROJECT WORKSPACE</span><h3>Save your whole music project</h3><p>Keep your recordings, beat versions and mastering settings together.</p></div><span class="step">PROJECT FILES</span></div>
+ <div class="project-fields"><label>Project name<input id="projectName" maxlength="80" value="My Mzanzi Song Project"></label><label>Project notes<input id="projectNotes" maxlength="300" placeholder="Song idea, lyrics notes, production direction…"></label></div>
+ <div class="project-actions"><button class="primary-btn" id="saveProject" type="button">Save project on this device</button><button class="nav-btn" id="downloadProject" type="button">Download project backup</button><label class="upload-audio" for="importProject">Open project backup<input id="importProject" type="file" accept=".mzanzi,.json,application/json" hidden></label></div>
+ <p id="projectStatus" class="studio-notice">Projects can be saved in this browser and exported as a backup file. Keep your downloaded backup somewhere safe.</p>
+</section>
+<section class="panel production-tools" id="beatVersions">
+ <div class="production-heading"><div><span class="eyebrow">06 / BEAT WORKSHOP</span><h3>Try different beats until it feels right</h3><p>Keep alternate instrumentals and compare them with your vocal.</p></div><span class="step">BEAT VERSIONS</span></div>
+ <div class="project-actions"><label class="upload-audio" for="addBeatVersion">＋ Add another beat version<input id="addBeatVersion" type="file" accept="audio/*" multiple hidden></label><button class="nav-btn" id="requestBeatVariation" type="button">Generate another AI beat · Engine pending</button></div>
+ <div id="beatVersionList" class="beat-version-list"><p class="micro">No beat alternatives added yet. You can import candidate instrumentals here and compare them.</p></div>
+</section>
+
 <div class="beat-box"><div><span class="eyebrow">AI BEAT GENERATOR</span><h3>Create a beat from your sound</h3><p>Generate a South African instrumental and bring it into your multitrack session.</p></div><button class="generate-btn" id="aiBeatBtn" type="button">AI beat generation · Engine connection pending</button></div><p class="fine">This beta records and previews separate audio tracks in your browser. It does not yet provide full FL Studio-style effects, cloud project saving, or AI-generated beats. Use headphones while recording to reduce feedback.</p></div></section>
 <section class="sounds section" id="sounds"><div class="section-head"><span class="eyebrow">ROOTED IN SOUTH AFRICA</span><h2>Our sounds. Our stories.</h2><p>Choose a local sound and make it your own.</p></div><div class="genre-grid"><article><span>01</span><h3>Amapiano</h3><p>Log drums, deep bass, soulful keys and groove.</p></article><article><span>02</span><h3>Lekompo</h3><p>Bold local energy, catchy hooks and dance rhythms.</p></article><article><span>03</span><h3>Gospel</h3><p>Powerful worship, choirs and uplifting melodies.</p></article><article><span>04</span><h3>Maskandi</h3><p>Acoustic guitar, storytelling and tradition.</p></article><article><span>05</span><h3>Gqom &amp; Bacardi</h3><p>Hard-hitting drums and unmistakable movement.</p></article><article><span>06</span><h3>Hip-hop &amp; Kwaito</h3><p>Local stories, punchlines and township flavour.</p></article></div></section>
 <section class="how section" id="how"><div class="section-head"><span class="eyebrow">SIMPLE BY DESIGN</span><h2>From idea to song.</h2></div><div class="how-grid"><article><b>01</b><h3>Describe it</h3><p>Tell us the story, feeling and sound you imagine.</p></article><article><b>02</b><h3>Shape it</h3><p>Choose genre, language, vocals, mood and tempo.</p></article><article><b>03</b><h3>Generate it</h3><p>Our connected AI music engine will create your track.</p></article><article><b>04</b><h3>Listen &amp; save</h3><p>Preview, download and manage your songs in your studio.</p></article></div></section>
