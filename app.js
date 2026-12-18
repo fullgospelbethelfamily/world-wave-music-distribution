@@ -85,39 +85,51 @@
     host.className="";host.innerHTML=data.map(s=>`<div class="release-row"><div><strong>${safe(s.title)}</strong><small>${safe(s.primary_artist_name)} · ${safe(s.release_type)} · ${safe(s.genre||"Genre not set")}</small>${s.admin_notes?`<small>Admin note: ${safe(s.admin_notes)}</small>`:""}</div><span class="tag ${safe(s.status)}">${safe(s.status.replace("_"," "))}</span></div>`).join("");
   }
   $("submission-form").addEventListener("submit",async e=>{
-    e.preventDefault(); const audio=$("audio-file").files[0], art=$("art-file").files[0];
-    if(!audio)return toast("Please choose an audio file.");
-    if(audio.size>50*1024*1024 || (art && art.size>50*1024*1024))return toast("Each file must be 50 MB or smaller.");
-    const audioExt=(audio.name.split(".").pop()||"").toLowerCase();
-    const audioMime={mp3:"audio/mpeg",wav:"audio/wav",flac:"audio/flac",m4a:"audio/mp4"}[audioExt];
-    if(!audioMime)return toast("Please upload MP3, WAV, FLAC or M4A audio.");
+    e.preventDefault(); const tracks=Array.from($("audio-file").files||[]), art=$("art-file").files[0];
+    if(!tracks.length)return toast("Please choose at least one audio track.");
+    if(tracks.length>1 && $("release-type").value==="single")return toast("Choose EP or Album when uploading multiple tracks.");
+    if(tracks.some(file=>file.size>150*1024*1024) || (art && art.size>150*1024*1024))return toast("Each file must be 150 MB or smaller.");
+    const allowed={mp3:"audio/mpeg",wav:"audio/wav",flac:"audio/flac",m4a:"audio/mp4"};
+    for(const file of tracks){const ext=(file.name.split(".").pop()||"").toLowerCase();if(!allowed[ext])return toast("Please upload MP3, WAV, FLAC or M4A audio files.");}
+    if($("release-type").value==="album" && tracks.length<2)return toast("Please select at least two tracks for an album. Albums can contain 10 or more tracks.");
     const artExt=art?(art.name.split(".").pop()||"").toLowerCase():"";
     const artMime=art?({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"}[artExt]):null;
     if(art && !artMime)return toast("Artwork must be JPG, PNG or WEBP.");
     const btn=e.submitter;btn.disabled=true;btn.textContent="Uploading…";
     try{
       const safeName=f=>f.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-      const audioPath=user.id+"/"+Date.now()+"-"+safeName(audio);
-      const up=await client.storage.from(cfg.storageBucket).upload(audioPath,audio,{upsert:false,contentType:audioMime});if(up.error)throw up.error;
+      const uploaded=[];
+      for(let i=0;i<tracks.length;i++){
+        btn.textContent="Uploading track "+(i+1)+" of "+tracks.length+"…";
+        const file=tracks[i], ext=(file.name.split(".").pop()||"").toLowerCase();
+        const path=user.id+"/"+Date.now()+"-"+String(i+1).padStart(2,"0")+"-"+safeName(file);
+        const up=await client.storage.from(cfg.storageBucket).upload(path,file,{upsert:false,contentType:allowed[ext]});
+        if(up.error)throw up.error;
+        uploaded.push({track_number:i+1,title:file.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim(),audio_path:path});
+      }
+      const audioPath=uploaded[0].audio_path;
       let artPath=null;
       if(art){artPath=user.id+"/"+Date.now()+"-cover-"+safeName(art);const img=await client.storage.from(cfg.storageBucket).upload(artPath,art,{upsert:false,contentType:artMime});if(img.error)throw img.error;}
-      const {error}=await client.from("music_submissions").insert({artist_id:user.id,title:$("track-title").value.trim(),primary_artist_name:$("track-artist").value.trim(),genre:$("genre").value.trim()||null,release_type:$("release-type").value,release_date:$("release-date").value||null,audio_path:audioPath,artwork_path:artPath});
+      const {data:release,error}=await client.from("music_submissions").insert({artist_id:user.id,title:$("track-title").value.trim(),primary_artist_name:$("track-artist").value.trim(),genre:$("genre").value.trim()||null,release_type:$("release-type").value,release_date:$("release-date").value||null,audio_path:audioPath,artwork_path:artPath}).select("id").single();
       if(error)throw error;
-      e.target.reset();toast("Your music has been submitted for review.");await loadSubmissions();
+      const rows=uploaded.map(t=>({...t,submission_id:release.id,artist_id:user.id}));
+      const {error:trackError}=await client.from("release_tracks").insert(rows);
+      if(trackError)throw trackError;
+      e.target.reset();$("track-file-list").textContent="Select one track for a single, or multiple tracks for an EP or album. Albums can contain 10+ tracks.";toast(tracks.length+" track(s) submitted for review.");await loadSubmissions();
     }catch(err){fail(err);}finally{btn.disabled=false;btn.textContent="Submit music for review";}
   });
   async function loadRoyalties(){
     const {data,error}=await client.from("royalty_statements").select("id,period_start,period_end,gross_amount,currency,artist_share,world_wave_share,status").eq("artist_id",user.id).order("period_end",{ascending:false});
     if(error)return fail(error);statements=data||[];const host=$("royalties-list"),select=$("payout-statement");
     if(!statements.length){host.className="empty-state";host.textContent="No royalty statements have been issued yet.";select.innerHTML='<option value="">No statements available</option>';return;}
-    host.className="";host.innerHTML=statements.map(s=>`<div class="royalty-row"><div><strong>${money(s.artist_share,s.currency)}</strong><small>${safe(s.period_start)} to ${safe(s.period_end)} · Your 70% share</small></div><span class="tag ${safe(s.status)}">${safe(s.status)}</span></div>`).join("");
+    host.className="";host.innerHTML=statements.map(s=>`<div class="royalty-row"><div><strong>${money(s.artist_share,s.currency)}</strong><small>${safe(s.period_start)} to ${safe(s.period_end)} · Your 80% share</small></div><span class="tag ${safe(s.status)}">${safe(s.status)}</span></div>`).join("");
     select.innerHTML='<option value="">Choose a statement</option>'+statements.filter(s=>s.status==="approved").map(s=>`<option value="${s.id}" data-amount="${s.artist_share}">${safe(s.period_start)} – ${safe(s.period_end)} · ${money(s.artist_share,s.currency)}</option>`).join("");
   }
   $("payout-statement").addEventListener("change",e=>{const opt=e.target.selectedOptions[0];if(opt?.dataset.amount)$("payout-amount").value=opt.dataset.amount;});
   $("payout-form").addEventListener("submit",async e=>{
     e.preventDefault();const statementId=$("payout-statement").value;if(!statementId)return toast("Choose an approved royalty statement.");
     const amount=Number($("payout-amount").value),statement=statements.find(s=>s.id===statementId);
-    if(!statement || amount<=0 || amount>Number(statement.artist_share))return toast("Enter an amount up to your available artist share.");
+    if(!statement || amount<250 || amount>Number(statement.artist_share))return toast("The minimum payout request is R250 and cannot exceed your available artist share.");
     const {error}=await client.from("artist_payout_requests").insert({artist_id:user.id,statement_id:statementId,amount,payout_method:$("payout-method").value.trim(),payout_details:$("payout-details").value.trim()});
     if(error)return fail(error);e.target.reset();toast("Payout request submitted.");await loadPayouts();
   });
@@ -147,7 +159,11 @@
   $("royalty-form").addEventListener("submit",async e=>{
     e.preventDefault();const amount=Number($("gross-amount").value);if(amount<=0)return toast("Enter an amount greater than zero.");
     const {error}=await client.from("royalty_statements").insert({artist_id:$("royalty-artist").value,period_start:$("period-start").value,period_end:$("period-end").value,gross_amount:amount,currency:"ZAR",status:"approved"});
-    if(error)return fail(error);e.target.reset();toast("Royalty statement saved. Artist 70% and World Wave 30% are calculated automatically.");await loadAdmin();
+    if(error)return fail(error);e.target.reset();toast("Royalty statement saved. Artist 70% and World Wave 20% are calculated automatically.");await loadAdmin();
+  });
+  $("audio-file").addEventListener("change",e=>{
+    const files=Array.from(e.target.files||[]);
+    $("track-file-list").textContent=files.length?files.map((f,i)=>(i+1)+". "+f.name).join(" · "):"Select one track for a single, or multiple tracks for an EP or album. Albums can contain 10+ tracks.";
   });
   $("refresh-data").addEventListener("click",()=>loadArtist());
   if(client){client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>setUser(session?.user||null),0);});refreshSession();}
