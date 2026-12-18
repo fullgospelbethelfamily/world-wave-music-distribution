@@ -1,0 +1,18 @@
+{
+  "name": "World Wave Music Distribution & Submission",
+  "short_name": "World Wave",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f6f8",
+  "theme_color": "#101522",
+  "description": "Free artist registration and music submission portal.",
+  "icons": [
+    {
+      "src": "wave-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
