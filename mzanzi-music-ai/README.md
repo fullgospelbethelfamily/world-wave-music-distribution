@@ -1,25 +1,33 @@
-# Mzanzi Music AI — first web build
+# Mzanzi Music AI
 
-A responsive South African AI music creation studio interface.
+A South African AI music creation website with artist accounts, a launch-based free trial and a monthly free tier.
 
-## Current working features
-- Responsive mobile/desktop music creation interface.
-- South African genre, language, vocal, mood, tempo and duration selectors.
-- Prompt composer with example prompt and character counter.
-- Live settings summary and prompt validation.
-- Instrumental/vocal mode selection.
-- Provider-ready prompt assembly in the browser.
+## Artist access rules
+- The seven-day trial starts for all artists on the platform's official launch date (not on each artist's registration date).
+- During those seven days: 10 song-generation credits and downloads enabled.
+- After the trial: 2 free generations per calendar month; artists can listen online when tracks are generated, but downloads require an active paid subscription.
+- Paid subscriptions and billing are not active yet.
+
+## Current implementation
+- Responsive music creation interface with South African genres, languages, vocals, mood, tempo and duration.
+- Supabase artist registration, login and session restore.
+- Artist dashboard showing launch/trial status, remaining credits and download entitlement.
+- Supabase credit usage, subscription placeholders and private per-user song-job records protected by RLS.
+- Database RPCs enforce the trial and monthly free-credit limits server-side.
+
+## Launch control
+The platform launch timestamp is intentionally unset in `public.mzanzi_platform_settings.trial_launch_at`. This means artists can register before launch, but the seven-day trial does not start until the official launch timestamp is set.
+
+When ready, set it once in the Supabase SQL editor:
+```sql
+update public.mzanzi_platform_settings
+set trial_launch_at = now(), updated_at = now()
+where id = true;
+```
+Run that only on the actual public launch date. It starts the same seven-day trial for all artists.
 
 ## Not yet active
-This version does not generate audio yet. A real generation backend, paid provider API credentials, provider approval for a customer-facing music-generation product, authentication, storage and billing must be configured before enabling generation. The interface intentionally does not pretend to create audio.
-
-## Important provider restriction
-ElevenLabs Music API is a possible engine candidate. API access requires a paid subscription. Its current Music Terms restrict model resale and creation/distribution of music libraries unless expressly authorised in writing. Obtain written confirmation that a customer-facing, multi-user music-generation website is permitted before integrating it. Do not use an individual API key for public generation without that approval.
-
-References:
-- https://elevenlabs.io/docs/api-reference/music/compose
-- https://elevenlabs.io/music-terms
+Real AI audio generation, audio streaming, downloads, paid subscriptions and payment processing are not yet connected. The current Generate action deliberately does not consume credits while the generation provider is disconnected. Do not enter provider secrets in browser code. Connect an AI provider only after its terms expressly allow a customer-facing, multi-user music-generation service.
 
 ## Hosting
-This folder is hosted as a subpage of the existing GitHub Pages repository:
 https://fullgospelbethelfamily.github.io/world-wave-music-distribution/mzanzi-music-ai/
