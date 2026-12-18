@@ -201,10 +201,10 @@
  let beatVersions=[];
  function renderBeatVersions(){
   const box=$("beatVersionList");if(!beatVersions.length){box.innerHTML='<p class="micro">No beat alternatives added yet. Import candidate instrumentals to compare them.</p>';return;}
-  box.innerHTML=beatVersions.map((b,i)=>'<div class="beat-version"><div><b>Beat version '+(i+1)+': '+escapeHtml(b.name)+'</b><audio controls preload="metadata" src="'+b.url+'"></audio></div><button type="button" data-beat-remove="'+i+'">Remove</button></div>').join("");
+  box.innerHTML=beatVersions.map((b,i)=>'<div class="beat-version"><div><b>Beat version '+(i+1)+': '+escapeHtml(b.name)+'</b><audio controls preload="metadata" src="'+b.url+'"></audio></div><div class="beat-version-actions"><button type="button" data-beat-add="'+i+'">Add to session</button><button type="button" data-beat-remove="'+i+'">Remove</button></div></div>').join("");
  }
  $("addBeatVersion").addEventListener("change",e=>{Array.from(e.target.files||[]).forEach(f=>{if(f.type.startsWith("audio/"))beatVersions.push({name:f.name,blob:f,url:URL.createObjectURL(f)});});renderBeatVersions();scheduleProjectSave();e.target.value="";});
- $("beatVersionList").addEventListener("click",e=>{const b=e.target.closest("[data-beat-remove]");if(!b)return;const i=Number(b.dataset.beatRemove);URL.revokeObjectURL(beatVersions[i].url);beatVersions.splice(i,1);renderBeatVersions();scheduleProjectSave();});
+ $("beatVersionList").addEventListener("click",e=>{const add=e.target.closest("[data-beat-add]");if(add){const b=beatVersions[Number(add.dataset.beatAdd)];if(b){addAudio("Beat version — "+b.name,b.blob);say("Beat version added to your multitrack session.");}return;}const b=e.target.closest("[data-beat-remove]");if(!b)return;const i=Number(b.dataset.beatRemove);URL.revokeObjectURL(beatVersions[i].url);beatVersions.splice(i,1);renderBeatVersions();scheduleProjectSave();});
  $("requestBeatVariation").addEventListener("click",()=>say("You will be able to generate unlimited alternative beat previews after the audio-conditioned music engine is connected. You can already import and compare different beat versions here."));
  // IndexedDB stores complete project blobs locally; export creates a portable .mzanzi JSON backup.
  const DB_NAME="mzanzi-studio-projects",DB_STORE="projects";let saveTimer=null;
