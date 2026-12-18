@@ -159,7 +159,7 @@
   $("royalty-form").addEventListener("submit",async e=>{
     e.preventDefault();const amount=Number($("gross-amount").value);if(amount<=0)return toast("Enter an amount greater than zero.");
     const {error}=await client.from("royalty_statements").insert({artist_id:$("royalty-artist").value,period_start:$("period-start").value,period_end:$("period-end").value,gross_amount:amount,currency:"ZAR",status:"approved"});
-    if(error)return fail(error);e.target.reset();toast("Royalty statement saved. Artist 70% and World Wave 20% are calculated automatically.");await loadAdmin();
+    if(error)return fail(error);e.target.reset();toast("Royalty statement saved. Artist 80% and World Wave 20% are calculated automatically.");await loadAdmin();
   });
   $("audio-file").addEventListener("change",e=>{
     const files=Array.from(e.target.files||[]);
