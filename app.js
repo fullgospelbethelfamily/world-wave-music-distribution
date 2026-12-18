@@ -55,7 +55,8 @@
     try {
       if(authMode==="signup") {
         const stage=$("signup-stage").value.trim(), legal=$("signup-name").value.trim();
-        if(!stage || !legal) throw new Error("Please enter your artist name and full name.");\n        if(!$("rights-confirm").checked) throw new Error("Please confirm that you have the rights to submit this music and understand the royalty split.");
+        if(!stage || !legal) throw new Error("Please enter your artist name and full name.");
+        if(!$("rights-confirm").checked) throw new Error("Please confirm that you have the rights to submit this music and understand the royalty split.");
         const {data,error}=await client.auth.signUp({email,password,options:{data:{stage_name:stage,legal_name:legal}}});
         if(error) throw error;
         if(data.session) { closeAuth(); await setUser(data.user); toast("Welcome to World Wave! Your account is ready."); }
@@ -87,10 +88,12 @@
     e.preventDefault(); const audio=$("audio-file").files[0], art=$("art-file").files[0];
     if(!audio)return toast("Please choose an audio file.");
     if(audio.size>50*1024*1024 || (art && art.size>50*1024*1024))return toast("Each file must be 50 MB or smaller.");
-    const allowedAudio=["audio/mpeg","audio/wav","audio/x-wav","audio/flac","audio/mp4","application/octet-stream"];
-    const allowedArt=["image/jpeg","image/png","image/webp"];
-    if(audio.type && !allowedAudio.includes(audio.type) && !/\.(mp3|wav|flac|m4a)$/i.test(audio.name))return toast("Please upload MP3, WAV, FLAC or M4A audio.");
-    if(art && art.type && !allowedArt.includes(art.type))return toast("Artwork must be JPG, PNG or WEBP.");
+    const audioExt=(audio.name.split(".").pop()||"").toLowerCase();
+    const audioMime={mp3:"audio/mpeg",wav:"audio/wav",flac:"audio/flac",m4a:"audio/mp4"}[audioExt];
+    if(!audioMime)return toast("Please upload MP3, WAV, FLAC or M4A audio.");
+    const artExt=art?(art.name.split(".").pop()||"").toLowerCase():"";
+    const artMime=art?({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"}[artExt]):null;
+    if(art && !artMime)return toast("Artwork must be JPG, PNG or WEBP.");
     const btn=e.submitter;btn.disabled=true;btn.textContent="Uploading…";
     try{
       const safeName=f=>f.name.replace(/[^a-zA-Z0-9._-]/g,"_");
