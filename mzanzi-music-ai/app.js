@@ -148,4 +148,103 @@
   console.info("Mzanzi voice-first production brief",brief);
  });
 
+
+ // Manual vocal mastering, beat version comparison and project persistence/export.
+ const masterIds=["masterGain","masterBass","masterTreble","masterComp","masterReverb"];
+ const masterDefaults={gain:0,bass:0,treble:0,comp:25,reverb:0};
+ let masterCtx=null, masterSource=null, masterNodes=null;
+ function masterSettings(){return {gain:Number($("masterGain").value),bass:Number($("masterBass").value),treble:Number($("masterTreble").value),comp:Number($("masterComp").value),reverb:Number($("masterReverb").value)};}
+ function updateMasterLabels(){
+  const s=masterSettings();$("gainValue").textContent=s.gain+" dB";$("bassValue").textContent=s.bass+" dB";$("trebleValue").textContent=s.treble+" dB";$("compValue").textContent=s.comp+"%";$("reverbValue").textContent=s.reverb+"%";
+  if(masterNodes){masterNodes.gain.gain.value=Math.pow(10,s.gain/20);masterNodes.bass.gain.value=s.bass;masterNodes.treble.gain.value=s.treble;masterNodes.comp.threshold.value=-8-(s.comp*.28);masterNodes.comp.ratio.value=1+(s.comp/100)*7;masterNodes.wet.gain.value=s.reverb/100*.55;masterNodes.dry.gain.value=1-(s.reverb/100*.18);}
+ }
+ function initMasterChain(){
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC||!voiceAudio.src)return false;
+  if(masterSource)return true;
+  masterCtx=new AC();masterSource=masterCtx.createMediaElementSource(voiceAudio);
+  const gain=masterCtx.createGain(),bass=masterCtx.createBiquadFilter(),treble=masterCtx.createBiquadFilter(),comp=masterCtx.createDynamicsCompressor(),dry=masterCtx.createGain(),wet=masterCtx.createGain(),conv=masterCtx.createConvolver();
+  bass.type="lowshelf";bass.frequency.value=160;treble.type="highshelf";treble.frequency.value=6500;comp.attack.value=.008;comp.release.value=.18;
+  const impulse=masterCtx.createBuffer(2,Math.floor(masterCtx.sampleRate*1.4),masterCtx.sampleRate);
+  for(let ch=0;ch<2;ch++){const data=impulse.getChannelData(ch);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,3);}
+  conv.buffer=impulse;
+  masterSource.connect(gain);gain.connect(bass);bass.connect(treble);treble.connect(comp);comp.connect(dry);dry.connect(masterCtx.destination);comp.connect(conv);conv.connect(wet);wet.connect(masterCtx.destination);
+  masterNodes={gain,bass,treble,comp,dry,wet};updateMasterLabels();return true;
+ }
+ masterIds.forEach(id=>$(id).addEventListener("input",()=>{updateMasterLabels();scheduleProjectSave();}));
+ $("resetMaster").addEventListener("click",()=>{Object.entries(masterDefaults).forEach(([k,v])=>{const map={gain:"masterGain",bass:"masterBass",treble:"masterTreble",comp:"masterComp",reverb:"masterReverb"};$(map[k]).value=v;});updateMasterLabels();scheduleProjectSave();});
+ voiceAudio.addEventListener("play",()=>{if(initMasterChain())masterCtx.resume();});
+ function makeWav(buffer){
+  const channels=buffer.numberOfChannels,length=buffer.length*channels*2+44,bytes=new ArrayBuffer(length),view=new DataView(bytes);let offset=0;
+  const write=(s)=>{for(let i=0;i<s.length;i++)view.setUint8(offset++,s.charCodeAt(i));};
+  write("RIFF");view.setUint32(offset,36+buffer.length*channels*2,true);offset+=4;write("WAVE");write("fmt ");view.setUint32(offset,16,true);offset+=4;view.setUint16(offset,1,true);offset+=2;view.setUint16(offset,channels,true);offset+=2;view.setUint32(offset,buffer.sampleRate,true);offset+=4;view.setUint32(offset,buffer.sampleRate*channels*2,true);offset+=4;view.setUint16(offset,channels*2,true);offset+=2;view.setUint16(offset,16,true);offset+=2;write("data");view.setUint32(offset,buffer.length*channels*2,true);offset+=4;
+  const data=Array.from({length:channels},(_,c)=>buffer.getChannelData(c));
+  for(let i=0;i<buffer.length;i++)for(let c=0;c<channels;c++){let x=Math.max(-1,Math.min(1,data[c][i]));view.setInt16(offset,x<0?x*32768:x*32767,true);offset+=2;}
+  return new Blob([bytes],{type:"audio/wav"});
+ }
+ $("exportMasteredVocal").addEventListener("click",async()=>{
+  if(!leadVocalBlob)return say("Record or upload your lead vocal first.");
+  const button=$("exportMasteredVocal");button.disabled=true;button.textContent="Processing vocal…";
+  try{
+   const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC)throw new Error("Offline audio processing is not supported by this browser.");
+   const decoded=await new AudioContext().decodeAudioData(await leadVocalBlob.arrayBuffer()),s=masterSettings(),offline=new AC(decoded.numberOfChannels,decoded.length,decoded.sampleRate);
+   const src=offline.createBufferSource();src.buffer=decoded;
+   const gain=offline.createGain(),bass=offline.createBiquadFilter(),treble=offline.createBiquadFilter(),comp=offline.createDynamicsCompressor();
+   gain.gain.value=Math.pow(10,s.gain/20);bass.type="lowshelf";bass.frequency.value=160;bass.gain.value=s.bass;treble.type="highshelf";treble.frequency.value=6500;treble.gain.value=s.treble;comp.threshold.value=-8-s.comp*.28;comp.ratio.value=1+s.comp/100*7;comp.attack.value=.008;comp.release.value=.18;
+   src.connect(gain);gain.connect(bass);bass.connect(treble);treble.connect(comp);comp.connect(offline.destination);
+   if(s.reverb>0){const conv=offline.createConvolver(),imp=offline.createBuffer(2,Math.floor(decoded.sampleRate*1.4),decoded.sampleRate);for(let c=0;c<2;c++){const d=imp.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);}conv.buffer=imp;const wet=offline.createGain();wet.gain.value=s.reverb/100*.55;comp.connect(conv);conv.connect(wet);wet.connect(offline.destination);}
+   src.start(0);const rendered=await offline.startRendering(),wav=makeWav(rendered),url=URL.createObjectURL(wav),a=document.createElement("a");a.href=url;a.download=(($("projectName").value||"mzanzi-project").replace(/[^a-z0-9-_]+/gi,"-"))+"-mastered-vocal.wav";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);say("Mastered vocal exported as WAV.");
+  }catch(err){say("Could not export mastered vocal: "+err.message);}
+  finally{button.disabled=false;button.textContent="Export mastered vocal";}
+ });
+ $("aiMasterVocal").addEventListener("click",()=>say("AI vocal mastering is planned, but no AI audio provider is connected. Manual mastering is available now; no upload or charge was made."));
+ // Alternate beat uploads are kept as versioned audio takes for auditioning.
+ let beatVersions=[];
+ function renderBeatVersions(){
+  const box=$("beatVersionList");if(!beatVersions.length){box.innerHTML='<p class="micro">No beat alternatives added yet. Import candidate instrumentals to compare them.</p>';return;}
+  box.innerHTML=beatVersions.map((b,i)=>'<div class="beat-version"><div><b>Beat version '+(i+1)+': '+escapeHtml(b.name)+'</b><audio controls preload="metadata" src="'+b.url+'"></audio></div><button type="button" data-beat-remove="'+i+'">Remove</button></div>').join("");
+ }
+ $("addBeatVersion").addEventListener("change",e=>{Array.from(e.target.files||[]).forEach(f=>{if(f.type.startsWith("audio/"))beatVersions.push({name:f.name,blob:f,url:URL.createObjectURL(f)});});renderBeatVersions();scheduleProjectSave();e.target.value="";});
+ $("beatVersionList").addEventListener("click",e=>{const b=e.target.closest("[data-beat-remove]");if(!b)return;const i=Number(b.dataset.beatRemove);URL.revokeObjectURL(beatVersions[i].url);beatVersions.splice(i,1);renderBeatVersions();scheduleProjectSave();});
+ $("requestBeatVariation").addEventListener("click",()=>say("You will be able to generate unlimited alternative beat previews after the audio-conditioned music engine is connected. You can already import and compare different beat versions here."));
+ // IndexedDB stores complete project blobs locally; export creates a portable .mzanzi JSON backup.
+ const DB_NAME="mzanzi-studio-projects",DB_STORE="projects";let saveTimer=null;
+ function openProjectDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(DB_STORE,{keyPath:"id"});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+ async function persistProject(){
+  if(!window.indexedDB)return;$("projectStatus").textContent="Saving project on this device…";
+  try{const db=await openProjectDB(),project={id:"current",name:$("projectName").value,notes:$("projectNotes").value,updatedAt:new Date().toISOString(),master:masterSettings(),tracks:studioTracks.map(t=>({name:t.name,blob:t.blob})),beats:beatVersions.map(b=>({name:b.name,blob:b.blob})),leadName:$("voiceFileName").textContent,leadBlob:leadVocalBlob};
+   await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite");tx.objectStore(DB_STORE).put(project);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();$("projectStatus").textContent="Project saved on this device · "+new Date().toLocaleString();
+  }catch(err){$("projectStatus").textContent="Could not save locally: "+err.message;}
+ }
+ function scheduleProjectSave(){clearTimeout(saveTimer);saveTimer=setTimeout(persistProject,700);}
+ async function restoreProject(){
+  if(!window.indexedDB)return;try{const db=await openProjectDB(),p=await new Promise((resolve,reject)=>{const r=db.transaction(DB_STORE).objectStore(DB_STORE).get("current");r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});db.close();if(!p)return;
+   $("projectName").value=p.name||"My Mzanzi Song Project";$("projectNotes").value=p.notes||"";
+   p.tracks?.forEach(t=>addAudio(t.name,t.blob));beatVersions=(p.beats||[]).map(b=>({name:b.name,blob:b.blob,url:URL.createObjectURL(b.blob)}));renderBeatVersions();
+   if(p.leadBlob){leadVocalBlob=p.leadBlob;leadVocalUrl=URL.createObjectURL(p.leadBlob);voiceAudio.src=leadVocalUrl;$("voiceFileName").textContent=p.leadName||"Lead vocal";voicePreview.classList.remove("hidden");$("generateVoiceBeat").disabled=false;}
+   const map={gain:"masterGain",bass:"masterBass",treble:"masterTreble",comp:"masterComp",reverb:"masterReverb"};Object.entries(p.master||{}).forEach(([k,v])=>{if(map[k])$(map[k]).value=v;});updateMasterLabels();$("projectStatus").textContent="Your last saved project has been restored on this device.";
+  }catch(err){$("projectStatus").textContent="Saved project could not be restored: "+err.message;}
+ }
+ async function blobToData(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=()=>reject(r.error);r.readAsDataURL(blob);});}
+ async function downloadProjectBackup(){
+  const project={format:"mzanzi-project",version:1,name:$("projectName").value,notes:$("projectNotes").value,createdAt:new Date().toISOString(),master:masterSettings(),tracks:[],beats:[],lead:null};
+  for(const t of studioTracks)project.tracks.push({name:t.name,type:t.blob.type,data:await blobToData(t.blob)});
+  for(const b of beatVersions)project.beats.push({name:b.name,type:b.blob.type,data:await blobToData(b.blob)});
+  if(leadVocalBlob)project.lead={name:$("voiceFileName").textContent,type:leadVocalBlob.type,data:await blobToData(leadVocalBlob)};
+  const blob=new Blob([JSON.stringify(project)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(project.name||"mzanzi-project").replace(/[^a-z0-9-_]+/gi,"-")+".mzanzi";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ $("saveProject").addEventListener("click",persistProject);
+ $("downloadProject").addEventListener("click",async()=>{try{await downloadProjectBackup();$("projectStatus").textContent="Project backup downloaded. Keep this .mzanzi file safe."; }catch(err){say("Project export failed: "+err.message);}});
+ $("importProject").addEventListener("change",async e=>{const f=e.target.files?.[0];if(!f)return;try{
+  const p=JSON.parse(await f.text());if(p.format!=="mzanzi-project"||p.version!==1)throw new Error("This is not a supported Mzanzi project backup.");
+  studioTracks.forEach(t=>URL.revokeObjectURL(t.url));studioTracks.splice(0);beatVersions.forEach(b=>URL.revokeObjectURL(b.url));beatVersions=[];
+  $("projectName").value=p.name||"Imported Mzanzi Project";$("projectNotes").value=p.notes||"";
+  const toBlob=x=>{const bin=atob(x.data),bytes=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:x.type||"audio/webm"});};
+  (p.tracks||[]).forEach(t=>addAudio(t.name,toBlob(t)));beatVersions=(p.beats||[]).map(b=>({name:b.name,blob:toBlob(b),url:URL.createObjectURL(toBlob(b))}));renderBeatVersions();
+  if(leadVocalUrl)URL.revokeObjectURL(leadVocalUrl);leadVocalBlob=p.lead?toBlob(p.lead):null;leadVocalUrl=leadVocalBlob?URL.createObjectURL(leadVocalBlob):null;voiceAudio.src=leadVocalUrl||"";voicePreview.classList.toggle("hidden",!leadVocalBlob);$("generateVoiceBeat").disabled=!leadVocalBlob;if(leadVocalBlob)$("voiceFileName").textContent=p.lead.name;
+  const map={gain:"masterGain",bass:"masterBass",treble:"masterTreble",comp:"masterComp",reverb:"masterReverb"};Object.entries(p.master||{}).forEach(([k,v])=>{if(map[k])$(map[k]).value=v;});updateMasterLabels();await persistProject();$("projectStatus").textContent="Project backup opened successfully.";
+ }catch(err){say("Could not open project: "+err.message);}finally{e.target.value="";}});
+ $("projectName").addEventListener("input",scheduleProjectSave);$("projectNotes").addEventListener("input",scheduleProjectSave);
+ const oldAddAudio=addAudio;
+ // Existing track controls call addAudio; wrap it so every change is included in local project autosave.
+
 })();
