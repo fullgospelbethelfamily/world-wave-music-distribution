@@ -48,6 +48,25 @@
     <div><label for="beatLanguage">Vocal language</label><select id="beatLanguage"><option>Sepedi</option><option>Setswana</option><option>isiZulu</option><option>isiXhosa</option><option>Sesotho</option><option>English</option><option>Afrikaans</option><option>Mixed South African languages</option><option>Other / instrumental reference</option></select></div>
    </div>
    <label for="beatInstruments">Instruments and production direction</label><textarea id="beatInstruments" rows="3" maxlength="700" placeholder="Example: Deep log drums, warm bass, bright piano chords, subtle guitar, crisp percussion. Leave space for the lead vocal."></textarea>
+   <label for="beatInstructions">Describe exactly how you want the music to sound</label>
+   <textarea id="beatInstructions" rows="4" maxlength="1400" placeholder="Explain the intro, drum pattern, bass, melody, energy changes, vocal space, drops, breaks and outro."></textarea>
+   <div class="song-map-head"><div><b>Song structure &amp; lyrics</b><p>Add lyrics or describe what should happen in each section. Leave any section empty if you don't need it.</p></div><span class="step">ARRANGEMENT MAP</span></div>
+   <div class="song-section-grid">
+    <div class="song-section"><label for="sectionIntro">Intro</label><textarea id="sectionIntro" rows="2" maxlength="500" placeholder="How should the song open?"></textarea></div>
+    <div class="song-section"><label for="sectionVerse1">Verse 1</label><textarea id="sectionVerse1" rows="3" maxlength="1000" placeholder="Paste lyrics or describe the first verse."></textarea></div>
+    <div class="song-section"><label for="sectionPre">Pre-chorus</label><textarea id="sectionPre" rows="3" maxlength="800" placeholder="How should the verse build toward the chorus?"></textarea></div>
+    <div class="song-section"><label for="sectionChorus">Chorus / Hook</label><textarea id="sectionChorus" rows="3" maxlength="1000" placeholder="Main catchy hook, repeated lines, harmonies or call-and-response."></textarea></div>
+    <div class="song-section"><label for="sectionVerse2">Verse 2</label><textarea id="sectionVerse2" rows="3" maxlength="1000" placeholder="Second verse lyrics or how the story develops."></textarea></div>
+    <div class="song-section"><label for="sectionBridge">Bridge / Breakdown</label><textarea id="sectionBridge" rows="3" maxlength="800" placeholder="A different melody, emotional lift, breakdown or instrumental switch."></textarea></div>
+    <div class="song-section"><label for="sectionFinalChorus">Final chorus</label><textarea id="sectionFinalChorus" rows="3" maxlength="800" placeholder="Should the last chorus be bigger, with harmonies, ad-libs or choir?"></textarea></div>
+    <div class="song-section"><label for="sectionOutro">Outro</label><textarea id="sectionOutro" rows="2" maxlength="500" placeholder="How should the song end or fade out?"></textarea></div>
+   </div>
+   <div class="song-transition-grid">
+    <div><label for="transitionVersePre">Verse → Pre-chorus</label><textarea id="transitionVersePre" rows="2" maxlength="400" placeholder="e.g. Strip back drums, add rising keys and build tension."></textarea></div>
+    <div><label for="transitionPreChorus">Pre-chorus → Chorus</label><textarea id="transitionPreChorus" rows="2" maxlength="400" placeholder="e.g. One-beat pause, vocal pickup, then full log drums."></textarea></div>
+    <div><label for="transitionChorusVerse">Chorus → Verse 2</label><textarea id="transitionChorusVerse" rows="2" maxlength="400" placeholder="e.g. Keep the groove, remove the lead melody and drop energy."></textarea></div>
+    <div><label for="transitionBridgeFinal">Bridge → Final chorus</label><textarea id="transitionBridgeFinal" rows="2" maxlength="400" placeholder="e.g. Drum roll and harmony rise into a bigger final hook."></textarea></div>
+   </div>
    <label class="check"><input id="preserveVocal" type="checkbox" checked><span>Keep my original vocal unchanged and generate instrumental only</span></label>
   </div>
  </div>
