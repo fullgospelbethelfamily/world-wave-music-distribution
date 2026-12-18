@@ -67,7 +67,7 @@
   if(!studioTracks.length){trackList.innerHTML='<div class="empty-library">Your recorded vocals, backing tracks and imported beats will appear here.</div>';return;}
   trackList.innerHTML=studioTracks.map((t,i)=>'<div class="daw-track"><div class="daw-track-head"><b>'+escapeHtml(t.name)+'</b><span>TRACK '+(i+1)+'</span></div><audio controls preload="metadata" src="'+t.url+'"></audio><div class="daw-track-actions"><button type="button" data-play="'+i+'">Play</button><button type="button" data-download="'+i+'">Download</button><button type="button" data-remove="'+i+'">Remove</button></div></div>').join("");
  }
- function addAudio(name,blob){const url=URL.createObjectURL(blob);studioTracks.push({name,blob,url});renderTracks();}
+ function addAudio(name,blob){const url=URL.createObjectURL(blob);studioTracks.push({name,blob,url});renderTracks();if(typeof scheduleProjectSave==="function")scheduleProjectSave();}
  $("recordTrack").addEventListener("click",async()=>{
   if(recorder?.state==="recording"){recorder.stop();$("recordTrack").textContent="● Record track";$("recordTrack").classList.remove("recording");return;}
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return status.textContent="This browser does not support microphone recording. Try a current Chrome browser over HTTPS.";
@@ -84,7 +84,7 @@
   const p=e.target.closest("[data-play]"),d=e.target.closest("[data-download]"),r=e.target.closest("[data-remove]");
   if(p){const audio=trackList.children[Number(p.dataset.play)]?.querySelector("audio");audio?.play();return;}
   if(d){const t=studioTracks[Number(d.dataset.download)];if(t){const a=document.createElement("a");a.href=t.url;a.download=t.name.replace(/[^a-z0-9-_]+/gi,"-")+".webm";a.click();}return;}
-  if(r){const i=Number(r.dataset.remove);URL.revokeObjectURL(studioTracks[i].url);studioTracks.splice(i,1);renderTracks();}
+  if(r){const i=Number(r.dataset.remove);URL.revokeObjectURL(studioTracks[i].url);studioTracks.splice(i,1);renderTracks();scheduleProjectSave();}
  });
  $("playAll").addEventListener("click",()=>{const audios=Array.from(trackList.querySelectorAll("audio"));audios.forEach(a=>{a.currentTime=0;a.play().catch(()=>{});});});
  $("stopAll").addEventListener("click",()=>trackList.querySelectorAll("audio").forEach(a=>{a.pause();a.currentTime=0;}));
@@ -244,7 +244,7 @@
   const map={gain:"masterGain",bass:"masterBass",treble:"masterTreble",comp:"masterComp",reverb:"masterReverb"};Object.entries(p.master||{}).forEach(([k,v])=>{if(map[k])$(map[k]).value=v;});updateMasterLabels();await persistProject();$("projectStatus").textContent="Project backup opened successfully.";
  }catch(err){say("Could not open project: "+err.message);}finally{e.target.value="";}});
  $("projectName").addEventListener("input",scheduleProjectSave);$("projectNotes").addEventListener("input",scheduleProjectSave);
- const oldAddAudio=addAudio;
- // Existing track controls call addAudio; wrap it so every change is included in local project autosave.
+ // Restore the last locally saved session when the studio opens.
+ restoreProject();
 
 })();
