@@ -58,4 +58,35 @@
   say("Your song brief is ready, but the authorised AI music engine is not connected yet. No credit has been used. We will activate generation only after the provider is approved and securely connected.");
  });
  if(supabase){supabase.auth.getSession().then(({data})=>{if(data.session){user=data.session.user;showAccount();}});supabase.auth.onAuthStateChange((_event,session)=>{if(session){user=session.user;}else if(user){user=null;$("artistAccount").classList.add("hidden");$("accountBtn").textContent="Artist login / Register";}});}
-})();
+
+ // Browser-based multitrack recording beta: each take is stored locally in memory.
+ const studioTracks=[];
+ let recorder=null,recordChunks=[],recordingStream=null;
+ const status=$("studioStatus"),trackList=$("studioTracks");
+ function renderTracks(){
+  if(!studioTracks.length){trackList.innerHTML='<div class="empty-library">Your recorded vocals, backing tracks and imported beats will appear here.</div>';return;}
+  trackList.innerHTML=studioTracks.map((t,i)=>'<div class="daw-track"><div class="daw-track-head"><b>'+escapeHtml(t.name)+'</b><span>TRACK '+(i+1)+'</span></div><audio controls preload="metadata" src="'+t.url+'"></audio><div class="daw-track-actions"><button type="button" data-play="'+i+'">Play</button><button type="button" data-download="'+i+'">Download</button><button type="button" data-remove="'+i+'">Remove</button></div></div>').join("");
+ }
+ function addAudio(name,blob){const url=URL.createObjectURL(blob);studioTracks.push({name,blob,url});renderTracks();}
+ $("recordTrack").addEventListener("click",async()=>{
+  if(recorder?.state==="recording"){recorder.stop();$("recordTrack").textContent="● Record track";$("recordTrack").classList.remove("recording");return;}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return status.textContent="This browser does not support microphone recording. Try a current Chrome browser over HTTPS.";
+  try{
+   recordingStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+   recorder=new MediaRecorder(recordingStream);recordChunks=[];
+   recorder.ondataavailable=e=>{if(e.data.size)recordChunks.push(e.data);};
+   recorder.onstop=()=>{const blob=new Blob(recordChunks,{type:recorder.mimeType||"audio/webm"});if(blob.size)addAudio($("trackName").value.trim()||"Vocal take",blob);recordingStream?.getTracks().forEach(t=>t.stop());recordingStream=null;status.textContent="Recording saved in this browser session. Add another track for backing vocals or harmonies.";};
+   recorder.start();$("recordTrack").textContent="■ Stop recording";$("recordTrack").classList.add("recording");status.textContent="Recording… sing your part. Press Stop recording when finished.";
+  }catch(err){status.textContent=err.name==="NotAllowedError"?"Microphone permission was denied. Allow microphone access in your browser settings.":"Could not start microphone: "+err.message;}
+ });
+ $("importTrack").addEventListener("change",e=>{Array.from(e.target.files||[]).forEach(file=>addAudio(file.name.replace(/\.[^.]+$/,""),file));status.textContent="Imported "+(e.target.files?.length||0)+" audio file(s).";e.target.value="";});
+ trackList.addEventListener("click",e=>{
+  const p=e.target.closest("[data-play]"),d=e.target.closest("[data-download]"),r=e.target.closest("[data-remove]");
+  if(p){const audio=trackList.children[Number(p.dataset.play)]?.querySelector("audio");audio?.play();return;}
+  if(d){const t=studioTracks[Number(d.dataset.download)];if(t){const a=document.createElement("a");a.href=t.url;a.download=t.name.replace(/[^a-z0-9-_]+/gi,"-")+".webm";a.click();}return;}
+  if(r){const i=Number(r.dataset.remove);URL.revokeObjectURL(studioTracks[i].url);studioTracks.splice(i,1);renderTracks();}
+ });
+ $("playAll").addEventListener("click",()=>{const audios=Array.from(trackList.querySelectorAll("audio"));audios.forEach(a=>{a.currentTime=0;a.play().catch(()=>{});});});
+ $("stopAll").addEventListener("click",()=>trackList.querySelectorAll("audio").forEach(a=>{a.pause();a.currentTime=0;}));
+ $("aiBeatBtn").addEventListener("click",()=>say("AI beat generation will be enabled after we secure an API agreement that permits a multi-user music studio. No charge or credit has been used."));
+\n})();
